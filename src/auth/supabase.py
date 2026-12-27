@@ -29,13 +29,15 @@ class SupabaseAuth:
 
     def sign_up(self, authenticate: Authenticate) -> dict[str, str]:
         try:
-            self.client.auth.sign_up(
+            response = self.client.auth.sign_up(
                 {
                     "email": authenticate.email,
                     "password": authenticate.password,
                     "options": {"email_redirect_to": "https://sheldonai.netlify.app/"},
                 }
             )
+            if response.user and not response.user.identities:
+                raise HTTPException(status_code=409, detail="Email already registered")
         except AuthError:
             raise HTTPException(status_code=400, detail="Registration failed")
 
