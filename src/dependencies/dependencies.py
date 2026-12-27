@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import Depends
 from supabase import Client
 
-from src.auth.auth import Auth
+from src.auth.supabase import SupabaseAuth
 from src.exceptions.supabase_exceptions import (
     MissingSupabaseKeyException,
     MissingSupabaseUrlException,
@@ -37,5 +37,5 @@ def get_supabase_client(
 
 
 @lru_cache
-def get_auth(client: Annotated[Client, Depends(get_supabase_client)]) -> Auth:
-    return Auth(client)
+def get_auth(client: Annotated[Client, Depends(get_supabase_client)]) -> SupabaseAuth:
+    return SupabaseAuth(client)

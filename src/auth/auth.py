@@ -1,64 +1,13 @@
-from fastapi import HTTPException
-from supabase import Client
-from supabase_auth.errors import AuthApiError, AuthError
+from typing import Protocol
 
 from src.models.authenticate import Authenticate
 from src.models.refresh_token import RefreshToken
 from src.models.tokens import Tokens
 
 
-class Auth:
-    def __init__(self, client: Client):
-        self.client = client
-
-    def login(self, authenticate: Authenticate) -> Tokens:
-        try:
-            response = self.client.auth.sign_in_with_password(
-                {
-                    "email": authenticate.email,
-                    "password": authenticate.password,
-                }
-            )
-        except AuthApiError:
-            raise HTTPException(status_code=401, detail="Login failed")
-
-        return Tokens(
-            access_token=response.session.access_token,
-            refresh_token=response.session.refresh_token,
-        )
-
-    def sign_up(self, authenticate: Authenticate) -> dict[str, str]:
-        try:
-            self.client.auth.sign_up(
-                {
-                    "email": authenticate.email,
-                    "password": authenticate.password,
-                    "options": {"email_redirect_to": "https://sheldonai.netlify.app/"},
-                }
-            )
-        except AuthError:
-            raise HTTPException(status_code=400, detail="Registration failed")
-
-        return {"message": "Check your email to confirm your account"}
-
-    def sign_out(self) -> dict[str, str]:
-        try:
-            self.client.auth.sign_out()
-        except AuthError:
-            raise HTTPException(status_code=400, detail="Sign out failed")
-
-        return {"message": "Signed out successfully"}
-
-    def refresh_tokens(self, refresh_token: RefreshToken) -> Tokens:
-        try:
-            response = self.client.auth.refresh_session(refresh_token.refresh_token)
-        except AuthError:
-            raise HTTPException(status_code=401, detail="Please log in again")
-
-        if not response.session:
-            raise HTTPException(status_code=401, detail="Please log in again")
-
-        return Tokens(
-            access_token=response.session.access_token,
-            refresh_token=response.session.refresh_token,
-        )
+class Auth(Protocol):
+    def login(self, authenticate: Authenticate) -> Tokens: ...
+    def sign_up(self, authenticate: Authenticate) -> dict[str, str]: ...
+    def sign_out(self) -> dict[str, str]: ...
+    def refresh_tokens(self, refresh_token: RefreshToken) -> Tokens: ...
+      
