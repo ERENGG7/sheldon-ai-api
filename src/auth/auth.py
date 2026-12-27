@@ -41,6 +41,14 @@ class Auth:
 
         return {"message": "Check your email to confirm your account"}
 
+    def sign_out(self) -> dict[str, str]:
+        try:
+            self.client.auth.sign_out()
+        except AuthError:
+            raise HTTPException(status_code=400, detail="Sign out failed")
+
+        return {"message": "Signed out successfully"}
+
     def refresh_tokens(self, refresh_token: RefreshToken) -> Tokens:
         try:
             response = self.client.auth.refresh_session(refresh_token.refresh_token)
