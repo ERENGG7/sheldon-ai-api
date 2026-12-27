@@ -13,9 +13,7 @@ class Message(BaseModel):
     content_type: Literal["text", "image", "audio", "video", "pdf"] = Field(
         default="text"
     )
-    message_type: Literal[
-        "request", "response"
-    ]  # Literal is a type hint from Python's typing module that says a value must be one of these exact values, not just any value of that type.
+    message_type: Literal["request", "response"]
     input_tokens: int | None
     output_tokens: int | None
     total_tokens: int | None
