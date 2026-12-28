@@ -75,6 +75,7 @@ If PowerShell says running scripts is disabled, run this first. It allows script
 ```
     Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 ```
+Documentation: [mimo](https://mimo.org/tutorials/python/how-to-activate-a-virtual-environment-in-python)
 
 2. Install dependencies from **requirements.txt**
 
