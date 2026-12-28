@@ -12,6 +12,8 @@ from src.exceptions.supabase_exceptions import (
     MissingSupabaseUrlException,
 )
 from src.models.supabase_config import Config
+from src.repository.chats import Chats
+from src.repository.repository import Repository
 
 bearer = HTTPBearer()
 
@@ -42,6 +44,13 @@ def get_supabase_client(
 @lru_cache
 def get_auth(client: Annotated[Client, Depends(get_supabase_client)]) -> SupabaseAuth:
     return SupabaseAuth(client)
+
+
+@lru_cache
+def get_chats_repo(
+    client: Annotated[Client, Depends(get_supabase_client)],
+) -> Repository:
+    return Chats(client=client)
 
 
 def get_access_token(
