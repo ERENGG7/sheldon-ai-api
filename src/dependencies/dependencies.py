@@ -2,8 +2,9 @@ import os
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Depends
-from supabase import Client
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from supabase import AuthError, Client
 
 from src.auth.supabase import SupabaseAuth
 from src.exceptions.supabase_exceptions import (
@@ -11,6 +12,8 @@ from src.exceptions.supabase_exceptions import (
     MissingSupabaseUrlException,
 )
 from src.models.supabase_config import Config
+
+bearer = HTTPBearer()
 
 
 @lru_cache
@@ -39,3 +42,36 @@ def get_supabase_client(
 @lru_cache
 def get_auth(client: Annotated[Client, Depends(get_supabase_client)]) -> SupabaseAuth:
     return SupabaseAuth(client)
+
+
+def get_access_token(
+    creds: Annotated[HTTPAuthorizationCredentials, Depends(bearer)],
+) -> str:
+    return creds.credentials
+
+
+def verify_access_token(
+    token: Annotated[str, Depends(get_access_token)],
+    client: Annotated[Client, Depends(get_supabase_client)],
+) -> None:
+    try:
+        response = client.auth.get_user(token)
+    except AuthError as error:
+        if "expired" in error.message.lower():
+            raise HTTPException(
+                status_code=401,
+                detail="Token expired",
+                headers={"WWW-Authenticate": "Bearer"},
+            ) from error
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid token",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from error
+
+    if not response or not response.user:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
