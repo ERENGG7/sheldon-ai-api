@@ -3,9 +3,9 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
-from supabase_auth.errors import AuthApiError,AuthError
+from supabase_auth.errors import AuthApiError, AuthError
 
-from src.dependencies.dependencies import get_access_token,get_current_user
+from src.dependencies.dependencies import get_access_token, get_current_user
 
 
 def test_returns_user_for_valid_token():
