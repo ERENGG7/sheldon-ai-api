@@ -66,8 +66,14 @@ test
 - for Windows
 
 ```
+    python3 -m venv venv
+    .\venv\Scripts\Activate.ps1
+```
 
+If PowerShell says running scripts is disabled, run this first. It allows scripts in that window only:
 
+```
+    Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 ```
 
 2. Install dependencies from **requirements.txt**
