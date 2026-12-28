@@ -22,9 +22,13 @@ class SupabaseAuth:
         except AuthApiError as error:
             raise HTTPException(status_code=401, detail="Login failed") from error
 
+        session = response.session
+        if session is None:
+            raise HTTPException(status_code=401, detail="Login failed")
+
         return Tokens(
-            access_token=response.session.access_token,
-            refresh_token=response.session.refresh_token,
+            access_token=session.access_token,
+            refresh_token=session.refresh_token,
         )
 
     def sign_up(self, authenticate: Authenticate) -> dict[str, str]:
