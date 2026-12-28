@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from supabase import AuthError, Client
+from supabase_auth.types import User
 
 from src.auth.supabase import SupabaseAuth
 from src.exceptions.supabase_exceptions import (
@@ -59,22 +60,17 @@ def get_access_token(
     return creds.credentials
 
 
-def verify_access_token(
+def get_current_user(
     token: Annotated[str, Depends(get_access_token)],
     client: Annotated[Client, Depends(get_supabase_client)],
-) -> None:
+) -> User:  # from supabase_auth.types import User
     try:
         response = client.auth.get_user(token)
     except AuthError as error:
-        if "expired" in error.message.lower():
-            raise HTTPException(
-                status_code=401,
-                detail="Token expired",
-                headers={"WWW-Authenticate": "Bearer"},
-            ) from error
+        expired = "expired" in error.message.lower()
         raise HTTPException(
             status_code=401,
-            detail="Invalid token",
+            detail="Token expired" if expired else "Invalid token",
             headers={"WWW-Authenticate": "Bearer"},
         ) from error
 
@@ -84,3 +80,5 @@ def verify_access_token(
             detail="Invalid token",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+    return response.user
