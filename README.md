@@ -1,0 +1,112 @@
+# 🤖Sheldon AI API
+
+## Description
+
+**Sheldon AI API** is the backend of Sheldon AI, an assistant that helps clients to communicate with the ai models.
+
+It is written in **Python 3** and uses FastAPI routers to organize its endpoints.
+It supports local **LLMs** through **Ollama** and **Google's Gemini** models through the **google-genai** SDK.
+
+## 🚀Features
+
+- User registration and login, with secure storage of user data.
+- Support for text and files (images, video, PDF and audio), depending on the model.
+- Chat history stored in PostgreSQL (Supabase), so the model can remember the conversation.
+
+## Project structure
+
+```
+    src
+├── __init__.py
+├── auth
+│   ├── __init__.py
+│   ├── auth.py
+│   └── supabase.py
+├── dependencies
+│   ├── __init__.py
+│   └── dependencies.py
+├── exceptions
+│   ├── __init__.py
+│   └── supabase_exceptions.py
+├── main.py
+├── models
+│   ├── __init__.py
+│   ├── authenticate.py
+│   ├── chat.py
+│   ├── message.py
+│   ├── refresh_token.py
+│   ├── supabase_config.py
+│   └── tokens.py
+├── repository
+│   ├── __init__.py
+│   ├── chats.py
+│   └── repository.py
+└── routers
+    ├── __init__.py
+    ├── auth.py
+    └── chat.py
+
+test
+├── __pycache__
+└── test_auth_dependencies.py
+
+```
+
+## ⭐️ Installation
+
+1. Generate venv virtual environment then run it
+
+- for MacOS
+
+```
+    python3 -m venv venv
+    source venv/bin/activate
+```
+
+- for Windows
+
+```
+
+
+```
+
+2. Install dependencies from **requirements.txt**
+
+```
+    pip install -r requirements.txt
+```
+
+3. Setup
+
+- Create **.gitignore** if not exists add this in it
+
+```
+    .env
+    venv/
+    .venv/
+    *__pycache__/
+    .DS_Store
+    .pytest_cache/
+    .mypy_cache/
+```
+
+- Create **.env** file
+
+```
+    SUPABASE_URL=your supabase project's url
+    SUPABASE_KEY=your supabase project's secret key
+    GEMINI_API_KEY=your_api_key_here
+    OLLAMA_HOST=http://localhost:1111
+```
+
+## To run the api
+
+```
+    fastapi dev src/main.py
+```
+
+## 🧪 To run pytest
+
+```
+    python -m pytest
+```
