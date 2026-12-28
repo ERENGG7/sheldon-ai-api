@@ -110,3 +110,9 @@ test
 ```
     python -m pytest
 ```
+
+or
+
+```
+    python -m pytest -v
+```
