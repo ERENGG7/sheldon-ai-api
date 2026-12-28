@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 
 class Message(BaseModel):
-    message_id: UUID
+    message_id: UUID | None = None
     chat_id: UUID
     content: str | None
     file_path: str | None
@@ -17,4 +17,4 @@ class Message(BaseModel):
     input_tokens: int | None
     output_tokens: int | None
     total_tokens: int | None
-    created_at: datetime
+    created_at: datetime | None = None
