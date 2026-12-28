@@ -19,8 +19,8 @@ class SupabaseAuth:
                     "password": authenticate.password,
                 }
             )
-        except AuthApiError:
-            raise HTTPException(status_code=401, detail="Login failed")
+        except AuthApiError as error:
+            raise HTTPException(status_code=401, detail="Login failed") from error
 
         return Tokens(
             access_token=response.session.access_token,
@@ -38,24 +38,28 @@ class SupabaseAuth:
             )
             if response.user and not response.user.identities:
                 raise HTTPException(status_code=409, detail="Email already registered")
-        except AuthError:
-            raise HTTPException(status_code=400, detail="Registration failed")
+        except AuthError as error:
+            raise HTTPException(
+                status_code=400, detail="Registration failed"
+            ) from error
 
         return {"message": "Check your email to confirm your account"}
 
     def sign_out(self) -> dict[str, str]:
         try:
             self.client.auth.sign_out()
-        except AuthError:
-            raise HTTPException(status_code=400, detail="Sign out failed")
+        except AuthError as error:
+            raise HTTPException(status_code=400, detail="Sign out failed") from error
 
         return {"message": "Signed out successfully"}
 
     def refresh_tokens(self, refresh_token: RefreshToken) -> Tokens:
         try:
             response = self.client.auth.refresh_session(refresh_token.refresh_token)
-        except AuthError:
-            raise HTTPException(status_code=401, detail="Please log in again")
+        except AuthError as error:
+            raise HTTPException(
+                status_code=401, detail="Please log in again"
+            ) from error
 
         if not response.session:
             raise HTTPException(status_code=401, detail="Please log in again")
