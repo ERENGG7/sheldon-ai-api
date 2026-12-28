@@ -1,0 +1,75 @@
+from uuid import UUID
+
+from fastapi import HTTPException
+from postgrest import APIResponse
+from postgrest.exceptions import APIError
+from postgrest.types import JSON
+from supabase import Client
+
+from src.models.chat import Chat
+from src.repository.repository import Repository
+
+
+class Chats:
+    def __init__(self, *, client: Client):
+        self.client = client
+
+    def get_all(self, uid: UUID) -> list[Chat]:
+        """Return all of the user's conversations. uid: user_id"""
+        try:
+            response: APIResponse = (
+                self.client.table("chats")
+                .select("*")
+                .eq("user_id", uid)
+                .order("created_ai", desc=True)
+                .execute()
+            )
+
+            rows: list[JSON] = response.data or []
+            return [Chat.model_validate(row) for row in rows]
+        except APIError as error:
+            raise HTTPException(status_code=400, detail="fail") from error
+
+    def get_by_id(self, uid: UUID) -> Chat:
+        try:
+            response: APIResponse = (
+                self.client.table("chats").select("*").eq("chat_id", uid).execute()
+            )
+
+            rows: list[JSON] = response.data or []
+            return Chat.model_validate(rows[0])
+        except APIError as error:
+            raise HTTPException(status_code=400, detail="fail") from error
+
+    def delete(self, uid: UUID) -> Chat:
+        """uid: chat_id"""
+        try:
+            response: APIResponse = (
+                self.client.table("chats").delete().eq("user_id", uid).execute()
+            )
+
+            rows: list[JSON] = response.data
+            if not rows:
+                raise HTTPException(
+                    status_code=500,
+                    detail="Insert succeeded but returned no row; check RLS SELECT policy or client key.",
+                )
+            return Chat.model_validate(rows[0])
+        except APIError as error:
+            raise HTTPException(status_code=400, detail="fail") from error
+
+    def insert(self, item: Chat) -> Chat:
+        try:
+            payload = item.model_dump(mode="json", exclude_none=True)
+            response: APIResponse = self.client.table("chats").insert(payload).execute()
+
+            rows: list[JSON] = response.data
+            if not rows:
+                raise HTTPException(
+                    status_code=500,
+                    detail="Insert succeeded but returned no row; check RLS SELECT policy or client key.",
+                )
+            return Chat.model_validate(rows[0])
+        except APIError as error:
+            print(error)  # TODO: Change to logger
+            raise HTTPException(status_code=400, detail="fail") from error
