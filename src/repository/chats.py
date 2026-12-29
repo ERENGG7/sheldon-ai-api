@@ -9,6 +9,14 @@ from supabase import Client
 from src.models.chat import Chat
 from src.repository.repository import Repository
 
+if __name__ == "__main__":
+    from dotenv import load_dotenv
+
+    from src.dependencies.dependencies import get_supabase_key_url
+    from src.models.supabase_config import Config
+
+    load_dotenv()
+
 
 class Chats:
     def __init__(self, *, client: Client):
@@ -41,11 +49,15 @@ class Chats:
         except APIError as error:
             raise HTTPException(status_code=400, detail="fail") from error
 
-    def delete(self, uid: UUID) -> Chat:
-        """uid: chat_id"""
+    def delete(self, uid: UUID, user_uid: UUID) -> Chat:
+        """uid: chat_id. Only the user can delete his own chats"""
         try:
             response: APIResponse = (
-                self.client.table("chats").delete().eq("user_id", uid).execute()
+                self.client.table("chats")
+                .delete()
+                .eq("chat_id", uid)
+                .eq("user_id", user_uid)
+                .execute()
             )
 
             rows: list[JSON] = response.data
@@ -73,3 +85,15 @@ class Chats:
         except APIError as error:
             print(error)  # TODO: Change to logger
             raise HTTPException(status_code=400, detail="fail") from error
+
+
+if __name__ == "__main__":
+    config: Config = get_supabase_key_url()
+
+    repo: Repository = Chats(
+        client=Client(
+            supabase_key=config.supabase_key,
+            supabase_url=config.supabase_url,
+        )
+    )
+    print(isinstance(repo, Repository))
