@@ -29,7 +29,7 @@ class Chats:
                 self.client.table("chats")
                 .select("*")
                 .eq("user_id", uid)
-                .order("created_ai", desc=True)
+                .order("created_at", desc=True)
                 .execute()
             )
 
