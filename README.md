@@ -57,25 +57,30 @@ test
 
 1. Generate venv virtual environment then run it
 
-- for MacOS
+- for MacOS or Linux (bash/zsh)
 
 ```
-    python3 -m venv venv
-    source venv/bin/activate
+    python3 -m venv .venv
+    source .venv/bin/activate
 ```
 
-- for Windows
+- for Windows (PowerShell)
 
 ```
     python3 -m venv venv
     .\venv\Scripts\Activate.ps1
 ```
 
+- for Windows (Command Prompt)
+```
+    .\.venv\Scripts\activate.bat
+```
 If PowerShell says running scripts is disabled, run this first. It allows scripts in that window only:
 
 ```
     Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 ```
+
 Source: [mimo](https://mimo.org/tutorials/python/how-to-activate-a-virtual-environment-in-python)
 
 2. Install dependencies from **requirements.txt**
