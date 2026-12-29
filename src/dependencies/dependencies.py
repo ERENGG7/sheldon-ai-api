@@ -63,7 +63,7 @@ def get_access_token(
 def get_current_user(
     token: Annotated[str, Depends(get_access_token)],
     client: Annotated[Client, Depends(get_supabase_client)],
-) -> User:  # from supabase_auth.types import User
+) -> User:  
     try:
         response = client.auth.get_user(token)
     except AuthError as error:
