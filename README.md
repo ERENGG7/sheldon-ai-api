@@ -16,7 +16,7 @@ It supports local **LLMs** through **Ollama** and **Google's Gemini** models thr
 ## Project structure
 
 ```
-    src
+  src
 ├── __init__.py
 ├── auth
 │   ├── __init__.py
@@ -31,6 +31,7 @@ It supports local **LLMs** through **Ollama** and **Google's Gemini** models thr
 ├── main.py
 ├── models
 │   ├── __init__.py
+
 │   ├── authenticate.py
 │   ├── chat.py
 │   ├── message.py
@@ -40,6 +41,7 @@ It supports local **LLMs** through **Ollama** and **Google's Gemini** models thr
 ├── repository
 │   ├── __init__.py
 │   ├── chats.py
+│   ├── messages.py
 │   └── repository.py
 └── routers
     ├── __init__.py
@@ -47,7 +49,6 @@ It supports local **LLMs** through **Ollama** and **Google's Gemini** models thr
     └── chat.py
 
 test
-├── __pycache__
 └── test_auth_dependencies.py
 
 ```
