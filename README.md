@@ -67,14 +67,17 @@ test
 - for Windows (PowerShell)
 
 ```
-    python3 -m venv venv
+    python3 -m venv .venv
     .\venv\Scripts\Activate.ps1
 ```
 
 - for Windows (Command Prompt)
+
 ```
+    python3 -m venv .venv
     .\.venv\Scripts\activate.bat
 ```
+
 If PowerShell says running scripts is disabled, run this first. It allows scripts in that window only:
 
 ```
