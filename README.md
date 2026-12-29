@@ -2,7 +2,7 @@
 
 ## Description
 
-**Truvera AI API** is the backend of Sheldon AI, an assistant that helps clients to communicate with the ai models.
+**Truvera AI API** is the backend of Truvera AI, an assistant that helps clients to communicate with the ai models.
 
 It is written in **Python 3** and uses FastAPI routers to organize its endpoints.
 It supports local **LLMs** through **Ollama** and **Google's Gemini** models through the **google-genai** SDK.
