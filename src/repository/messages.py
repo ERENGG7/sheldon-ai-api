@@ -94,7 +94,8 @@ class MessagesRepository:
                 self.client.table("messages")
                 .select("*")
                 .eq("chat_id", uid)
-                .order(desc=True)
+                .order("created_at", desc=True)
+                .limit(20)
                 .execute()
             )
             rows: list[JSON] = response.data or []
