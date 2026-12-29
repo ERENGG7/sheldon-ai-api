@@ -1,4 +1,5 @@
-from typing import Annotated
+from typing import Annotated, Any
+from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from supabase_auth.types import User
@@ -15,7 +16,38 @@ def create_chat(
     chat: Chat,
     chat_repo: Annotated[Chats, Depends(get_chats_repo)],
     user: Annotated[User, Depends(get_current_user)],
-):
-    chat.user_id = user.id
+) -> dict[str, Any]:
+    chat.user_id = UUID(user.id)
     response = chat_repo.insert(chat)
-    return response
+    return {"data": response}
+
+
+@router.get("/all")
+def get_all(
+    chat_repo: Annotated[Chats, Depends(get_chats_repo)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict[str, Any]:
+    user_id: UUID = UUID(user.id)
+    response = chat_repo.get_all(user_id)
+    return {"data": response}
+
+
+@router.delete("/{chat_id}")
+def delete_chat(
+    chat_id: UUID,
+    chat_repo: Annotated[Chats, Depends(get_chats_repo)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict[str, Any]:
+    user_id: UUID = UUID(user.id)
+    response = chat_repo.delete(chat_id, user_id)
+    return {"data": response}
+
+
+@router.get("/{chat_id}")
+def get_by_id(
+    chat_id: UUID,
+    chat_repo: Annotated[Chats, Depends(get_chats_repo)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict[str, Any]:
+    response = chat_repo.get_by_id(chat_id)
+    return {"data": response}
