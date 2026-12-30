@@ -40,11 +40,22 @@ class SupabaseFilesStorage:
             raise StorageException("Could not upload file") from error
         return path
 
-    def get_file(self, path: str) -> bytes:
+    def get_url(self, path: str, expires_in: int = 3600) -> str:
         try:
-            return self.client.storage.from_("files").download(path)
+            response = self.client.storage.from_("files").create_signed_url(
+                path, expires_in
+            )
         except StorageApiError as error:
             raise FileNotFoundException("File not found") from error
+        return response["signedURL"]
+
+    def get_file_url(self, message_id: UUID, user_id: UUID) -> str:
+        message = self.messages.get_by_id(message_id)
+        self.chats.get_by_id(message.chat_id, user_id)  # ownership check
+
+        if not message.file_path:
+            raise FileNotFoundException("This message has no file")
+        return self.storage.get_url(message.file_path)
 
     def delete(self, path: str) -> str:
         try:
@@ -59,9 +70,14 @@ class SupabaseFilesStorage:
     def delete_chat_files(self, folder_name: str) -> None:
         """Deletes every file stored under the chat_id folder. folder name: str(chat_id)"""
         bucket = self.client.storage.from_("files")
-        while items := bucket.list(folder_name, {"limit": 100}):
-            paths = [f"{folder_name}/{item['name']}" for item in items]
-            if not bucket.remove(paths):
-                raise DeleteFileException(
-                    f"Could not delete files of chat {folder_name}"
-                )
+        try:
+            while items := bucket.list(folder_name, {"limit": 100}):
+                paths = [f"{folder_name}/{item['name']}" for item in items]
+                if not bucket.remove(paths):
+                    raise DeleteFileException(
+                        f"Could not delete files of chat {folder_name}"
+                    )
+        except StorageApiError as error:
+            raise DeleteFileException(
+                f"Could not delete files of chat {folder_name}"
+            ) from error
