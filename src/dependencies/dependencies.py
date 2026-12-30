@@ -16,6 +16,7 @@ from src.models.supabase_config import Config
 from src.repository.chats import ChatRepository
 from src.repository.messages import MessagesRepository
 from src.repository.repository import Repository
+from src.services.chats import ChatService
 from src.storage.supabase_storage import SupabaseFilesStorage
 
 bearer = HTTPBearer()
@@ -98,3 +99,11 @@ def get_messages_repo(
     client: Annotated[Client, Depends(get_supabase_client)],
 ) -> MessagesRepository:
     return MessagesRepository(client=client)
+
+
+@lru_cache
+def get_chat_service(
+    storage: Annotated[SupabaseFilesStorage, Depends(get_supabase_storage)],
+    chats: Annotated[ChatRepository, Depends(get_chats_repo)],
+) -> ChatService:
+    return ChatService(chats=chats, file_storage=storage)
