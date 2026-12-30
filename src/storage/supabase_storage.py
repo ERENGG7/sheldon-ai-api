@@ -49,14 +49,6 @@ class SupabaseFilesStorage:
             raise FileNotFoundException("File not found") from error
         return response["signedURL"]
 
-    def get_file_url(self, message_id: UUID, user_id: UUID) -> str:
-        message = self.messages.get_by_id(message_id)
-        self.chats.get_by_id(message.chat_id, user_id)  # ownership check
-
-        if not message.file_path:
-            raise FileNotFoundException("This message has no file")
-        return self.storage.get_url(message.file_path)
-
     def delete(self, path: str) -> str:
         try:
             removed = self.client.storage.from_("files").remove([path])
