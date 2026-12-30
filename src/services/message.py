@@ -2,10 +2,10 @@ from uuid import UUID, uuid4
 
 from fastapi import UploadFile
 
-from src.exceptions.storage import UnsupportedFileException
+from src.exceptions.storage import FileNotFoundException, UnsupportedFileException
 from src.models.message import Message
 from src.repository.messages import MessagesRepository
-from src.storage.supabase_storage import FileNotFoundException, SupabaseFilesStorage
+from src.storage.supabase_storage import SupabaseFilesStorage
 
 
 def get_content_type(mime_type: str) -> str:
