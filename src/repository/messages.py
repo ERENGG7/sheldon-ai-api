@@ -28,7 +28,7 @@ class MessagesRepository:
                 self.client.table("messages")
                 .select("*")
                 .eq("chat_id", uid)
-                .order(desc=True)
+                .order("created_at",desc=True)
                 .execute()
             )
             rows: list[JSON] = response.data or []
@@ -53,7 +53,7 @@ class MessagesRepository:
         try:
             try:
                 response: APIResponse = (
-                    self.client.table("chats").delete().eq("messages", uid).execute()
+                    self.client.table("messages").delete().eq("messages", uid).execute()
                 )
 
                 rows: list[JSON] = response.data
@@ -70,7 +70,9 @@ class MessagesRepository:
 
     def insert(self, item: Message) -> Message:
         try:
-            payload = item.model_dump(mode="json", exclude_none=True)
+            payload = item.model_dump(
+                mode="json", exclude_none=True, exclude={"file_url"}
+            )
             response: APIResponse = (
                 self.client.table("messages").insert(payload).execute()
             )
