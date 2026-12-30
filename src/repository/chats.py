@@ -18,7 +18,7 @@ if __name__ == "__main__":
     load_dotenv()
 
 
-class Chats:
+class ChatRepository:
     def __init__(self, *, client: Client):
         self.client = client
 
@@ -90,7 +90,7 @@ class Chats:
 if __name__ == "__main__":
     config: Config = get_supabase_key_url()
 
-    repo: Repository = Chats(
+    repo: Repository = ChatRepository(
         client=Client(
             supabase_key=config.supabase_key,
             supabase_url=config.supabase_url,
