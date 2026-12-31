@@ -18,6 +18,7 @@ from src.repository.chats import ChatRepository
 from src.repository.messages import MessagesRepository
 from src.repository.repository import Repository
 from src.services.chats import ChatService
+from src.services.message import MessageService
 from src.storage.supabase_storage import SupabaseFilesStorage
 
 logger = logging.getLogger(__name__)
@@ -30,7 +31,6 @@ def get_supabase_key_url() -> Config:
     supabase_url: str | None = os.getenv("SUPABASE_URL")
 
     if not supabase_url:
-        
         raise MissingSupabaseUrlException("Missing SUPABASE_URL in env")
     if not supabase_key:
         raise MissingSupabaseKeyException("Missing SUPABASE_KEY in env. Secret key")
@@ -110,3 +110,11 @@ def get_chat_service(
     chats: Annotated[ChatRepository, Depends(get_chats_repo)],
 ) -> ChatService:
     return ChatService(chats=chats, file_storage=storage)
+
+
+@lru_cache
+def get_message_service(
+    storage: Annotated[SupabaseFilesStorage, Depends(get_supabase_storage)],
+    messages: Annotated[ChatRepository, Depends(get_messages_repo)],
+) -> MessageService:
+    return MessageService(messages=messages, file_storage=storage)
