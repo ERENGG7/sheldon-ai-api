@@ -35,12 +35,14 @@ def get_by_id(
 
 @router.post("/add")
 def add_message(
-    message: Annotated[Json[Message], Form()],
-    file: Annotated[UploadFile | None, Form()],
+    chat_id: Annotated[UUID, Form()],
     user: Annotated[User, Depends(get_current_user)],
     messages: Annotated[MessageService, Depends(get_message_service)],
+    content: Annotated[str | None, Form()] = None,
+    file: Annotated[UploadFile | None, Form()] = None,
 ) -> Message:
     try:
+        message = Message(chat_id=chat_id, content=content)
         message = messages.insert(message=message, file=file)
         return {"data": message}
     except MissingMimeType as error:
