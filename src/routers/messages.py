@@ -5,7 +5,11 @@ from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
 from supabase_auth.types import User
 
 from src.dependencies.dependencies import get_current_user, get_message_service
-from src.exceptions.storage import FileNotFoundException, MissingMimeType
+from src.exceptions.storage import (
+    FileNotFoundException,
+    InvalidUrlException,
+    MissingMimeType,
+)
 from src.models.message import Message
 from src.services.message import MessageService
 
@@ -73,3 +77,7 @@ def get_image_url(
         return {"data": url}
     except FileNotFoundException as error:
         raise HTTPException(status_code=404, detail="File not found") from error
+    except InvalidUrlException as error:
+        raise HTTPException(
+            status_code=500, detail="Could not create file URL"
+        ) from error
