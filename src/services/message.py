@@ -101,3 +101,11 @@ class MessageService:
         for message in messages:
             message = self._add_url(message)
         return messages
+
+    def get_file_url(self, path: str) -> str:
+        try:
+            url: str = self.file_storage.get_url(path)
+            return url
+        except FileNotFoundError as error:
+            logger.error("Missing file: %s detain: %s", path, error)
+            raise
