@@ -3,7 +3,7 @@ class UnsupportedFileException(Exception):
 
 
 class DeleteFileException(Exception):
-    """Raised when the delete operation of given file in supabase bucket fails"""
+    """Raised when the delete operation of given file in supabase bucket fails or the bucket doesn't have folder with the given name"""
 
 
 class FileNotFoundException(Exception):
@@ -12,3 +12,8 @@ class FileNotFoundException(Exception):
 
 class StorageException(Exception):
     """Raied then the supabase bucket returns errr such as file upload fail"""
+
+
+
+class MissingMimeType(Exception):
+    """Raised when the file's mime type is missing"""
