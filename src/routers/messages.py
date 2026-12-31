@@ -1,36 +1,15 @@
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
-from pydantic import Json
 from supabase_auth.types import User
 
 from src.dependencies.dependencies import get_current_user, get_message_service
-from src.exceptions.storage import MissingMimeType
+from src.exceptions.storage import FileNotFoundException, MissingMimeType
 from src.models.message import Message
 from src.services.message import MessageService
 
 router = APIRouter(prefix="/messages", tags=["Messages"])
-
-
-@router.get("/all/{chat_id}")
-def get_all_messages(
-    chat_id: UUID,
-    user: Annotated[User, Depends(get_current_user)],
-    messages: Annotated[MessageService, Depends(get_message_service)],
-) -> list[Message]:
-    messages = messages.get_all(chat_id=chat_id)
-    return {"data": messages}
-
-
-@router.get("/{message_id}")
-def get_by_id(
-    message_id: UUID,
-    user: Annotated[User, Depends(get_current_user)],
-    messages: Annotated[MessageService, Depends(get_message_service)],
-) -> Message:
-    message = messages.get_by_id(uid=message_id)
-    return {"data": message}
 
 
 @router.post("/add")
@@ -53,11 +32,44 @@ def add_message(
         ) from error  # TODO: Replace status code and messages anfter creating custom exceptions for message_repository
 
 
+@router.get("/all/{chat_id}")
+def get_all_messages(
+    chat_id: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    messages: Annotated[MessageService, Depends(get_message_service)],
+) -> dict[str, Any]:
+    messages = messages.get_all(chat_id=chat_id)
+    return {"data": messages}
+
+
+@router.get("/{message_id}")
+def get_by_id(
+    message_id: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    messages: Annotated[MessageService, Depends(get_message_service)],
+) -> dict[str, Any]:
+    message = messages.get_by_id(uid=message_id)
+    return {"data": message}
+
+
 @router.get("/last/{chat_id}")
 def get_lest_messages(
     chat_id: UUID,
     user: Annotated[User, Depends(get_current_user)],
     messages: Annotated[MessageService, Depends(get_message_service)],
-) -> list[Message]:
+) -> dict[str, Any]:
     messages = messages.get_all(chat_id=chat_id)
     return {"data": messages}
+
+
+@router.get("/url/{file_path}")
+def get_image_url(
+    file_path: str,
+    user: Annotated[User, Depends(get_current_user)],
+    messages: Annotated[MessageService, Depends(get_message_service)],
+) -> dict[str, Any]:
+    try:
+        url: str = messages.get_file_url(file_path)
+        return {"data": url}
+    except FileNotFoundException as error:
+        raise HTTPException(status_code=404, detail="File not found") from error
