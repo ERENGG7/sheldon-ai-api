@@ -1,1 +1,1 @@
-"""Общ интерфейс и реализации за разговор с Gemini и с локален модел чрез Ollama."""
+"""Shared AI generation types and adapters for Gemini and local Ollama."""

@@ -1,38 +1,41 @@
-"""Маршрути за избор на модел и нов отговор в съществуващ, защитен разговор."""
+"""Expose authenticated model discovery and multipart generation in an existing chat."""
 
+import json
 from collections.abc import AsyncGenerator, Callable, Coroutine
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
-from pydantic import BaseModel
+from pydantic import UUID4, BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from supabase import Client
 from supabase_auth.types import User
 
 from src.ai.errors import ProviderError
-from src.ai.service import MODELS, ChatReply, ChatRequest, default_model, generate_reply
-from src.dependencies.dependencies import get_chats_repo, get_current_user, get_supabase_client
+from src.ai.gemini import DEFAULT_MODEL
+from src.ai.images import FORMATS
+from src.ai.media import EXTENSIONS, MAX_FILE_BYTES
+from src.ai.service import MODELS, ChatReply, default_model, generate_reply
+from src.dependencies.dependencies import get_chat_service, get_current_user, get_message_service
 from src.exceptions.supabase_exceptions import (
     MissingSupabaseKeyException,
     MissingSupabaseUrlException,
 )
-from src.models.chat import Chat
-from src.repository.messages import MessagesRepository
-from src.repository.repository import Repository
+from src.models.message import Message
+from src.services.chats import ChatService
+from src.services.message import MessageService
 
-# Пет MiB изображение заемат около 6,67 MiB след Base64. Оставяме място и
-# за въпроса, но ограничаваме цялата заявка преди преобразуването от JSON.
-MAX_BODY_BYTES = 7 * 1024 * 1024
+# Leave space for the JSON field and multipart boundaries, including chunked requests.
+MAX_BODY_BYTES = MAX_FILE_BYTES + 1024 * 1024
 PROVIDER_STATUS = {
+    "unsupported_media": 415,
     "rate_limit": 429,
     "timeout": 504,
     "configuration": 503,
     "unavailable": 503,
     "model_not_found": 503,
-    # Грешка в ключа на сървъра не означава, че потребителят трябва да влезе отново.
+    # A bad provider key should never make the frontend refresh a user's session.
     "authentication": 502,
     "invalid_request": 422,
     "invalid_response": 502,
@@ -41,10 +44,10 @@ PROVIDER_STATUS = {
 
 
 class LimitedRequest(Request):
-    """Брои получените байтове дори при липсващ или неточен Content-Length."""
+    """Count actual bytes even if Content-Length is missing or incorrect."""
 
     async def stream(self) -> AsyncGenerator[bytes, None]:
-        """Спира четенето при превишаване на лимита, преди да се натрупа цялото тяло."""
+        """Stop parsing immediately when the request exceeds the multipart budget."""
         size = 0
         async for chunk in super().stream():
             size += len(chunk)
@@ -54,18 +57,21 @@ class LimitedRequest(Request):
 
 
 class AIRoute(APIRoute):
-    """Прилага ограничението и обработката на грешки само за двата нови маршрута."""
+    """Limit size and sanitize errors only on AI routes."""
 
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
-        """Обвива стандартния обработчик, включително проверката на входа и зависимостите."""
+        """Wrap FastAPI validation, authentication and route execution."""
         handle = super().get_route_handler()
 
         async def guarded(request: Request) -> Response:
-            """Преобразува грешките в кратки кодове без ключове, история и прикачени данни."""
+            """Avoid echoing credentials, raw inputs or upstream failures."""
             try:
+                if request.method == "POST":
+                    mime = request.headers.get("content-type", "").split(";", 1)[0].strip()
+                    if mime.lower() != "multipart/form-data":
+                        raise HTTPException(415, "multipart_required")
                 return await handle(LimitedRequest(request.scope, request.receive))
             except RequestValidationError:
-                # Стандартното описание понякога повтаря целия невалиден вход.
                 raise HTTPException(422, "invalid_request") from None
             except ProviderError as error:
                 status = PROVIDER_STATUS.get(error.code, 502)
@@ -73,26 +79,25 @@ class AIRoute(APIRoute):
             except (MissingSupabaseKeyException, MissingSupabaseUrlException):
                 raise HTTPException(503, "database_unavailable") from None
             except StarletteHTTPException as error:
+                if error.status_code == 400:
+                    raise HTTPException(400, "invalid_multipart") from None
                 if error.status_code == 401:
                     raise HTTPException(
                         401, "unauthenticated", headers={"WWW-Authenticate": "Bearer"}
                     ) from None
                 raise
             except Exception:
-                # Непредвидена грешка, например при връзката с услугата за вход.
-                # Никога не изпращаме съобщението на вътрешното изключение на клиента.
                 raise HTTPException(500, "internal_error") from None
 
         return guarded
 
 
 class AIError(BaseModel):
-    """Описва в OpenAPI краткия код на грешката, който клиентът получава в полето detail."""
+    """Describe the short error code returned to the frontend."""
 
     detail: str
 
 
-# Описваме общите грешки само за двата маршрута, без да засягаме останалите.
 router = APIRouter(
     tags=["AI"],
     route_class=AIRoute,
@@ -100,41 +105,67 @@ router = APIRouter(
 )
 
 
-def get_messages_repo(
-    client: Annotated[Client, Depends(get_supabase_client)],
-) -> MessagesRepository:
-    """FastAPI подава съществуващия клиент на Supabase. Не създаваме втора база или сесия."""
-    return MessagesRepository(client=client)
+def parse_message(raw: str, chat_id: UUID) -> Message:
+    """Validate a serialized Message while keeping ownership, paths and usage server-only."""
+    try:
+        fields = json.loads(raw)
+        if not isinstance(fields, dict) or fields.keys() - Message.model_fields.keys():
+            raise ValueError
+        # Accept the shared model's null placeholders as well as a compact form.
+        for key in ("message_id", "file_path", "file_url", "created_at",
+                    "input_tokens", "output_tokens", "total_tokens"):
+            if fields.get(key) is not None:
+                raise ValueError
+            fields[key] = None
+        fields.setdefault("content", None)
+        message = Message.model_validate(fields)
+    except (ValueError, RecursionError):
+        raise HTTPException(422, "invalid_message") from None
+    if message.chat_id != chat_id or message.message_type != "request":
+        raise HTTPException(422, "invalid_message")
+    if len(message.content or "") > 16_000:
+        raise HTTPException(422, "message_too_long")
+    # Ignore any supplied content_type. The service derives it from validated bytes.
+    return message
 
 
 @router.get("/ai/models")
-def list_models(
-    user: Annotated[User, Depends(get_current_user)],
-) -> dict[str, Any]:
-    """Показва разрешените модели след вход. Не изпраща пробни заявки и не харчи квота."""
-    return {
-        "data": {
-            "default_model": default_model(),
-            "models": [{"model": name, "provider": source} for name, source in MODELS.items()],
-        }
-    }
+def list_models(user: Annotated[User, Depends(get_current_user)]) -> dict[str, Any]:
+    """List accepted media for each model without contacting either provider."""
+    return {"data": {
+        "default_model": default_model(),
+        "models": [
+            {"model": name, "provider": source,
+             "media_types": list(EXTENSIONS) if name == DEFAULT_MODEL else list(FORMATS)}
+            for name, source in MODELS.items()
+        ],
+    }}
 
 
 @router.post(
     "/chats/{chat_id}/generate",
-    # За статус 422 FastAPI обикновено описва списък с грешки. Тук
-    # описваме действителния отговор, който съдържа един текстов код.
-    responses={code: {"model": AIError} for code in (403, 404, 409, 413, 415, 422, 429, 502, 504)},
+    responses={code: {"model": AIError} for code in (400, 403, 404, 409, 413, 415, 422, 429, 502, 504)},
 )
 async def generate(
+    request: Request,
     chat_id: UUID,
-    payload: ChatRequest,
+    message: Annotated[str, Form(description="JSON Message with chat_id, message_type=request and optional content")],
+    request_id: Annotated[UUID4, Form()],
     user: Annotated[User, Depends(get_current_user)],
-    chats: Annotated[Repository[Chat], Depends(get_chats_repo)],
-    messages: Annotated[MessagesRepository, Depends(get_messages_repo)],
-) -> dict[str, ChatReply]:
-    """Добавя един въпрос и отговор. Идентичността идва от проверения токен, не от JSON."""
-    # FastAPI разрешава зависимостите преди извикването на функцията.
-    # await изчаква резултата, без да задържа цикъла за останалите заявки.
-    reply = await generate_reply(payload, chat_id, UUID(user.id), chats, messages)
-    return {"data": reply}
+    chats: Annotated[ChatService, Depends(get_chat_service)],
+    messages: Annotated[MessageService, Depends(get_message_service)],
+    model: Annotated[str | None, Form()] = None,
+    file: Annotated[UploadFile | None, File()] = None,
+) -> ChatReply:
+    """Save one question and its AI answer for the authenticated chat owner."""
+    # FastAPI caches the parsed form. Check all parts before choosing any single value.
+    form = await request.form()
+    if set(form) - {"message", "request_id", "model", "file"} or len(form.multi_items()) != len(form):
+        raise HTTPException(422, "invalid_form")
+    if "model" in form and not model:
+        raise HTTPException(422, "invalid_model")
+    if "file" in form and file is None:
+        raise HTTPException(422, "invalid_file")
+    return await generate_reply(
+        parse_message(message, chat_id), request_id, model, file, UUID(user.id), chats, messages
+    )

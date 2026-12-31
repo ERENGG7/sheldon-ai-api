@@ -1,4 +1,4 @@
-"""Общи данни и правила за работа с моделите, независими от HTTP и от базата данни."""
+"""Represent one generation independently of HTTP, Supabase and SDK conventions."""
 
 from typing import Literal, Protocol, Self
 
@@ -6,68 +6,59 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Turn(BaseModel):
-    """Едно предишно съобщение. Само сървърът може да задава системни инструкции."""
+    """Represent one historical message. Only the server can set the system role."""
 
-    # При четене от базата request става user, а response става assistant.
     role: Literal["user", "assistant"]
     content: str = Field(min_length=1)
 
 
-class ImageInput(BaseModel):
-    """Съдържание и формат на една снимка, без път до файл или външен адрес."""
+class MediaInput(BaseModel):
+    """Hold validated bytes for a single upload without paths or external URLs."""
 
-    # Подаваме оригиналните байтове. Всеки доставчик ги кодира по свой начин.
-    # Форматът описва данните, но не замества проверката на файла при качване.
     data: bytes = Field(min_length=1, repr=False)
-    mime_type: Literal["image/png", "image/jpeg", "image/webp"]
+    mime_type: Literal[
+        "image/png", "image/jpeg", "image/webp", "audio/wav", "audio/mpeg",
+        "video/mp4", "application/pdf",
+    ]
 
 
 class GenerationRequest(BaseModel):
-    """Въпрос, контекст и настройки за един отговор. Не пази състояние между заявки."""
+    """Supply chronological history, the current question and server-controlled options."""
 
-    # При сгрешено име на настройка искаме ясна грешка, вместо тя да се пренебрегне.
     model_config = ConfigDict(extra="forbid")
 
     text: str = ""
-    image: ImageInput | None = None
-    # Историята е от най-старото към най-новото съобщение, без текущия въпрос.
-    # Резултатът от get_last_messages() е в обратен ред и се обръща преди подаване.
+    attachment: MediaInput | None = None
+    # Oldest first, excluding the question supplied in text and attachment.
     history: tuple[Turn, ...] = ()
-    # Допълнителните указания са за сървъра. Не ги приемаме от формата за чат.
     system_instruction: str = ""
-    # Без зададена температура моделът използва собствената си настройка.
-    # По-ниска температура обикновено означава по-малко вариации в отговора.
     temperature: float | None = Field(default=None, ge=0, le=2)
-    # Ограничаваме дължината в токени, които могат да са и части от думи.
     max_output_tokens: int = Field(default=1024, gt=0)
-    # При Ollama изключваме размисъла по подразбиране за по-бърз разговор.
+    # Disable optional Ollama reasoning by default to limit local latency.
     think: bool = False
 
     @model_validator(mode="after")
     def check_content(self) -> Self:
-        """Допуска снимка без надпис, но спира празна заявка преди мрежовото извикване."""
-        if not self.text.strip() and self.image is None:
-            raise ValueError("Необходим е текст или изображение.")
+        """Allow an attachment without a caption but reject a completely empty turn."""
+        if not self.text.strip() and self.attachment is None:
+            raise ValueError("Text or an attachment is required.")
         return self
 
 
 class GenerationResult(BaseModel):
-    """Видимият отговор, използваният модел и отчетените токени за един ход."""
+    """Return visible output and measured usage. None means unavailable, zero is valid."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
     text: str = Field(min_length=1)
     model: str = Field(min_length=1)
-    # Входът включва инструкциите и подадената история. Изходът е броят
-    # генерирани токени според доставчика, а не броят думи в текста.
-    # None означава липса на измерване. Нула е валидна отчетена стойност.
     input_tokens: int | None = Field(default=None, ge=0, strict=True)
     output_tokens: int | None = Field(default=None, ge=0, strict=True)
     total_tokens: int | None = Field(default=None, ge=0, strict=True)
 
     @model_validator(mode="after")
     def complete_total(self) -> Self:
-        """Запазва официалния сбор, защото може да включва и токени за размисъл."""
+        """Only add known counts when the provider omits its total, which may include reasoning."""
         if (
             self.total_tokens is None
             and self.input_tokens is not None
@@ -78,24 +69,19 @@ class GenerationResult(BaseModel):
 
 
 class AIProvider(Protocol):
-    """Договор за взаимозаменяеми доставчици. Не изисква наследяване на общ клас."""
+    """Define the asynchronous interface shared by the cloud and local adapters."""
 
     model: str
 
     async def generate(self, request: GenerationRequest) -> GenerationResult:
-        """Обработва request и връща текста, модела и статистиката за токените.
-
-        Извикващият код използва await, за да изчака отговора, без да блокира
-        останалите задачи. При неуспех получава изключение ProviderError.
-        """
+        """Await one completion or raise ProviderError with a sanitized cause."""
         ...
 
 
 def system_prompt(model: str, instruction: str) -> str:
-    """Включва името на модела и указанията от сървъра в общата системна инструкция."""
-    # Историята и въпросът се предават отделно, за да останат с правилните роли.
+    """Keep server instructions separate from the conversation and name the selected model."""
     prompt = (
-        "Ти си Sheldon AI, асистент с изкуствен интелект, разработен като университетски проект. "
+        "Ти си Truvera AI, асистент с изкуствен интелект, разработен като университетски проект. "
         f"Използваш модела {model}. При въпрос за модела посочи точно това име. "
         "Отговаряй на езика на потребителя, включително на български и английски. "
         "На български пиши естествено, граматически правилно и на кирилица. "

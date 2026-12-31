@@ -1,4 +1,4 @@
-"""Асинхронен разговор с локалния сървър на Ollama чрез неговия адрес /api/chat."""
+"""Call a preinstalled Ollama model through its loopback chat API."""
 
 import asyncio
 import base64
@@ -12,7 +12,7 @@ from src.ai.provider import GenerationRequest, GenerationResult, system_prompt
 
 
 class OllamaProvider:
-    """Изпраща съобщения до вече инсталиран модел. Не изтегля модели автоматично."""
+    """Send local conversations without downloading models or falling back to a cloud API."""
 
     def __init__(
         self,
@@ -21,13 +21,12 @@ class OllamaProvider:
         model: str = "qwen3.5:9b",
         timeout: float = 120,
     ) -> None:
-        """Проверява локалния адрес, името и максималното време за чакане в секунди."""
+        """Require a loopback host, a local model and a positive timeout in seconds."""
         model = model.strip()
         try:
             url = httpx.URL(base_url)
         except httpx.InvalidURL:
             raise ProviderError("configuration") from None
-        # Разговорите и снимките за локалния модел не трябва да напускат компютъра.
         if (
             url.scheme not in ("http", "https")
             or url.host not in ("localhost", "127.0.0.1", "::1")
@@ -45,7 +44,7 @@ class OllamaProvider:
         self.timeout = timeout
 
     def _payload(self, request: GenerationRequest) -> dict[str, Any]:
-        """Подрежда инструкциите, историята и новия въпрос във формата на Ollama."""
+        """Append the current user turn once after system instructions and prior messages."""
         messages: list[dict[str, Any]] = [
             {
                 "role": "system",
@@ -54,10 +53,11 @@ class OllamaProvider:
         ]
         messages.extend(turn.model_dump() for turn in request.history)
         current: dict[str, Any] = {"role": "user", "content": request.text}
-        if request.image is not None:
-            # JSON не може да съдържа сурови байтове. Ollama очаква списък с
-            # низове в Base64 без префикс за MIME типа, само към текущото съобщение.
-            current["images"] = [base64.b64encode(request.image.data).decode("ascii")]
+        if request.attachment is not None:
+            if not request.attachment.mime_type.startswith("image/"):
+                raise ProviderError("unsupported_media")
+            # Only the internal Ollama JSON API needs Base64, never the browser.
+            current["images"] = [base64.b64encode(request.attachment.data).decode("ascii")]
         messages.append(current)
 
         options: dict[str, int | float] = {"num_predict": request.max_output_tokens}
@@ -68,24 +68,20 @@ class OllamaProvider:
             "messages": messages,
             "options": options,
             "think": request.think,
-            # Един завършен отговор включва и статистиката за токените.
             "stream": False,
         }
 
     async def generate(self, request: GenerationRequest) -> GenerationResult:
-        """Изчаква локалния модел без блокиране и връща само крайния отговор."""
+        """Await one complete response and expose only the final visible text and usage."""
         try:
-            # Общият срок обхваща и зареждането на модела в паметта.
-            # Забраняваме проксита от средата, за да запазим заявката локална.
+            # Ignore environment proxies and include model loading in the timeout.
             async with asyncio.timeout(self.timeout), httpx.AsyncClient(
                 base_url=self.base_url, timeout=self.timeout, trust_env=False
             ) as client:
                 response = await client.post("/api/chat", json=self._payload(request))
         except (TimeoutError, httpx.TimeoutException):
-            # Прекъсваме бавна заявка, вместо да чакаме неограничено.
             raise ProviderError("timeout") from None
         except httpx.RequestError:
-            # Например потребителят е спрял локалния сървър.
             raise ProviderError("unavailable") from None
 
         if not response.is_success:
@@ -97,16 +93,13 @@ class OllamaProvider:
             message = body.get("message")
             if not isinstance(message, dict) or message.get("role", "assistant") != "assistant":
                 raise ProviderError("invalid_response")
-            # Не използваме message.thinking дори ако няма видим отговор.
-            # Някои модели вграждат размислите в самия текст с тагове <think>.
             text = message.get("content", "")
             if not isinstance(text, str):
                 raise ProviderError("invalid_response")
+            # Some models embed reasoning in the reply instead of a separate field.
             text = re.sub(r"<think>.*?(?:</think>|$)", "", text, flags=re.DOTALL | re.I).strip()
             if not text:
                 raise ProviderError("empty_response")
-            # Ollama брои подадените и генерираните токени поотделно.
-            # Общият модел пресмята сбора само ако има и двете стойности.
             return GenerationResult(
                 text=text,
                 model=body.get("model") or self.model,
@@ -114,5 +107,4 @@ class OllamaProvider:
                 output_tokens=body.get("eval_count"),
             )
         except ValueError:
-            # Невалиден JSON или неочаквани типове данни от сървъра.
             raise ProviderError("invalid_response") from None

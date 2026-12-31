@@ -1,26 +1,27 @@
-"""Превежда различните грешки на двата доставчика в общи, безопасни за показване причини."""
+"""Map provider failures to safe, stable codes without exposing credentials or prompts."""
 
 from typing import Literal
 
 ErrorCode = Literal[
     "configuration", "authentication", "rate_limit", "model_not_found",
     "timeout", "unavailable", "invalid_request", "invalid_response", "empty_response",
+    "unsupported_media",
 ]
 
 
 class ProviderError(Exception):
-    """Грешка с постоянен код за приложението и незадължителен HTTP статус на доставчика."""
+    """Carry a short reason and an optional upstream status across provider boundaries."""
 
     def __init__(self, code: ErrorCode, status: int | None = None) -> None:
-        """Записва само причината и статуса, защото суровият отговор може да съдържа тайни."""
+        """Discard the upstream body because it can contain sensitive data."""
         self.code = code
         self.status = status
         super().__init__(code if status is None else f"{code} (HTTP {status})")
 
 
 def http_error(status: int, *, invalid_key: bool = False) -> ProviderError:
-    """Различава проблем с достъпа, изчерпана квота и временно недостъпна услуга."""
-    # Google понякога връща 400 за невалиден ключ вместо обичайните 401 или 403.
+    """Separate authentication, quota, timeout and availability failures."""
+    # Google may report an invalid API key as HTTP 400.
     if invalid_key or status in (401, 403):
         return ProviderError("authentication", status)
     if status == 429:

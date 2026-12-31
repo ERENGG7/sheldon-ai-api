@@ -1,4 +1,4 @@
-"""Проверки на двата доставчика с имитация на мрежовите извиквания, без реални ключове."""
+"""Exercise both provider adapters without credentials, network traffic or billable calls."""
 
 import asyncio
 import base64
@@ -13,16 +13,16 @@ from pydantic import ValidationError
 from src.ai.errors import ProviderError
 from src.ai.gemini import DEFAULT_MODEL, GeminiProvider
 from src.ai.ollama import OllamaProvider
-from src.ai.provider import AIProvider, GenerationRequest, ImageInput, Turn
+from src.ai.provider import AIProvider, GenerationRequest, MediaInput, Turn
 from src.dependencies.ai import get_gemini_provider, get_ollama_provider
 
 
 @pytest.fixture
 def request_data() -> GenerationRequest:
-    """Създава еднакъв вход, за да сравним как двата клиента преобразуват данните."""
+    """Use identical context, options and sample bytes for both providers."""
     return GenerationRequest(
         text="Какъв е цветът?",
-        image=ImageInput(data=b"image-data", mime_type="image/png"),
+        attachment=MediaInput(data=b"image-data", mime_type="image/png"),
         history=(
             Turn(role="user", content="Ще покажа снимка."),
             Turn(role="assistant", content="Добре."),
@@ -34,8 +34,7 @@ def request_data() -> GenerationRequest:
 
 
 def test_gemini_generation(request_data: GenerationRequest) -> None:
-    """Проверява ролите, снимката, системните инструкции, отчета и действителната версия."""
-    # Използваме истинските типове на библиотеката, но подменяме самото извикване.
+    """Check Gemini roles, identity, raw bytes, reasoning exclusion and the provider total."""
     reply = types.GenerateContentResponse(
         model_version=f"{DEFAULT_MODEL}-001",
         candidates=[
@@ -61,7 +60,7 @@ def test_gemini_generation(request_data: GenerationRequest) -> None:
     args = generate.await_args.kwargs
     assert args["model"] == DEFAULT_MODEL
     config = args["config"]
-    assert "Sheldon AI" in config.system_instruction
+    assert "Truvera AI" in config.system_instruction
     assert DEFAULT_MODEL in config.system_instruction
     assert request_data.system_instruction in config.system_instruction
     assert config.temperature == 0 and config.max_output_tokens == 32
@@ -76,13 +75,12 @@ def test_gemini_generation(request_data: GenerationRequest) -> None:
     assert question.text == request_data.text
     assert result.text == "Синьо"
     assert result.model == reply.model_version
-    # Общият брой може да е по-голям от сбора на видимите токени.
     assert (result.input_tokens, result.output_tokens, result.total_tokens) == (10, 2, 15)
 
 
 @pytest.mark.parametrize("think", [False, True])
 def test_ollama_generation(request_data: GenerationRequest, think: bool) -> None:
-    """Проверява формата на /api/chat и скриването на размислите и при двата режима."""
+    """Check the Ollama chat body and reasoning removal in both thinking modes."""
     if think:
         request_data = request_data.model_copy(update={"think": True})
     reply = httpx.Response(
@@ -107,7 +105,7 @@ def test_ollama_generation(request_data: GenerationRequest, think: bool) -> None
     assert body["options"] == {"temperature": 0, "num_predict": 32}
     system, user, assistant, question = body["messages"]
     assert system["role"] == "system"
-    assert "Sheldon AI" in system["content"] and result.model in system["content"]
+    assert "Truvera AI" in system["content"] and result.model in system["content"]
     assert request_data.system_instruction in system["content"]
     assert user == {"role": "user", "content": "Ще покажа снимка."}
     assert assistant == {"role": "assistant", "content": "Добре."}
@@ -118,7 +116,7 @@ def test_ollama_generation(request_data: GenerationRequest, think: bool) -> None
 
 
 def test_missing_usage() -> None:
-    """Липсващите измервания остават None, а реално отчетената нула се запазва."""
+    """Keep missing counts distinct from measured zero and omit absent images."""
     with patch.object(
         models.AsyncModels, "generate_content",
         return_value=types.GenerateContentResponse(
@@ -156,7 +154,7 @@ def test_missing_usage() -> None:
     ],
 )
 def test_gemini_failure(failure: Exception | types.GenerateContentResponse, expected: str) -> None:
-    """Проверява отказан достъп, квота, срив, изтекъл срок и липса на отговор без нов опит."""
+    """Map Google errors and empty completions to stable failure codes."""
     generate = AsyncMock()
     if isinstance(failure, Exception):
         generate.side_effect = failure
@@ -186,7 +184,7 @@ def test_gemini_failure(failure: Exception | types.GenerateContentResponse, expe
     ],
 )
 def test_ollama_failure(failure: Exception | httpx.Response, expected: str) -> None:
-    """Различава липсващ модел, мрежова грешка, празен текст и повредени данни."""
+    """Map local transport, HTTP and malformed response errors to stable failure codes."""
     post = AsyncMock()
     if isinstance(failure, Exception):
         post.side_effect = failure
@@ -198,7 +196,7 @@ def test_ollama_failure(failure: Exception | httpx.Response, expected: str) -> N
 
 
 def check_failure(provider: AIProvider, expected: str) -> None:
-    """Проверява общия код на грешката, без да допуска подробности от услугата."""
+    """Require the expected error without leaking upstream details."""
     with pytest.raises(ProviderError) as error:
         asyncio.run(provider.generate(GenerationRequest(text="Здравей")))
     assert error.value.code == expected
@@ -207,7 +205,7 @@ def check_failure(provider: AIProvider, expected: str) -> None:
 
 
 def test_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Проверява независимата конфигурация на двете фабрики без четене на реални ключове."""
+    """Read each configuration independently and restrict the Google model selection."""
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setenv("OLLAMA_MODEL", "test:local")
     monkeypatch.setenv("OLLAMA_BASE_URL", "http://127.0.0.1:1234")
@@ -225,7 +223,7 @@ def test_environment(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_local_only() -> None:
-    """Локалният доставчик отказва външен адрес и модел за облачно изпълнение."""
+    """Reject remote endpoints and explicit cloud models in the local adapter."""
     with pytest.raises(ProviderError, match="configuration"):
         OllamaProvider(base_url="https://example.org")
     with pytest.raises(ProviderError, match="configuration"):
@@ -233,9 +231,9 @@ def test_local_only() -> None:
 
 
 def test_input_validation() -> None:
-    """Разрешава самостоятелна снимка, но отказва празна заявка и невалиден лимит."""
-    image = ImageInput(data=b"image-data", mime_type="image/jpeg")
-    assert GenerationRequest(image=image).image == image
+    """Allow a captionless image but reject empty turns and invalid output limits."""
+    image = MediaInput(data=b"image-data", mime_type="image/jpeg")
+    assert GenerationRequest(attachment=image).attachment == image
     with pytest.raises(ValidationError):
         GenerationRequest(text=" ")
     with pytest.raises(ValidationError):
@@ -243,9 +241,7 @@ def test_input_validation() -> None:
 
 
 def test_gemini_wire_format(request_data: GenerationRequest) -> None:
-    """Проверява реалното преобразуване до JSON от библиотеката, без връзка с Google."""
-    # Подменяме последната стъпка на HTTP клиента, а не метода за генериране.
-    # Забраняваме и търсенето на мрежов адрес, ако библиотеката смени транспорта.
+    """Intercept the actual SDK serialization and verify a single Base64 encoding."""
     reply = httpx.Response(
         200, json={"candidates": [{"content": {"parts": [{"text": "Синьо"}]}}]}
     )
@@ -259,14 +255,13 @@ def test_gemini_wire_format(request_data: GenerationRequest) -> None:
     assert send.await_args is not None
     body = json.loads(send.await_args.kwargs["content"])
     image, question = body["contents"][-1]["parts"]
-    # Снимката трябва да е кодирана точно веднъж.
     assert base64.b64decode(image["inlineData"]["data"], validate=True) == b"image-data"
     assert question["text"] == request_data.text
     assert result.text == "Синьо"
 
 
 def test_gemini_quota_no_retry() -> None:
-    """Проверява, че SDK не повтаря изчерпала квотата заявка и не сменя модела."""
+    """Ensure a quota failure results in exactly one HTTP attempt."""
     reply = httpx.Response(
         429, json={"error": {"code": 429, "status": "RESOURCE_EXHAUSTED"}}
     )
@@ -276,3 +271,28 @@ def test_gemini_quota_no_retry() -> None:
     ):
         check_failure(GeminiProvider(api_key="unused"), "rate_limit")
     send.assert_awaited_once()
+
+
+
+def test_local_non_image() -> None:
+    """The adapter independently blocks PDF bytes even if an endpoint check is skipped."""
+    request = GenerationRequest(attachment=MediaInput(data=b"pdf", mime_type="application/pdf"))
+    with patch.object(httpx.AsyncClient, "post") as post:
+        with pytest.raises(ProviderError, match="unsupported_media"):
+            asyncio.run(OllamaProvider().generate(request))
+        post.assert_not_awaited()
+
+
+def test_gemini_mp3_part() -> None:
+    """Translate the browser MP3 MIME alias without re-encoding the attachment."""
+    request = GenerationRequest(attachment=MediaInput(data=b"audio", mime_type="audio/mpeg"))
+    reply = types.GenerateContentResponse(
+        candidates=[types.Candidate(content=types.Content(parts=[types.Part(text="OK")]))]
+    )
+    with patch.object(models.AsyncModels, "generate_content", return_value=reply) as generate:
+        asyncio.run(GeminiProvider(api_key="unused").generate(request))
+    assert generate.await_args is not None
+    parts = generate.await_args.kwargs["contents"][-1].parts
+    assert len(parts) == 1
+    assert parts[0].inline_data.mime_type == "audio/mp3"
+    assert parts[0].inline_data.data == b"audio"
