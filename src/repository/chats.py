@@ -21,6 +21,7 @@ if __name__ == "__main__":
 logger = logging.getLogger(__name__)
 
 
+# TODO: Replace the HTTPExceptions with custom ones
 class ChatRepository:
     def __init__(self, *, client: Client):
         self.client = client

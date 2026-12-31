@@ -1,5 +1,6 @@
-from uuid import UUID
 import logging
+from uuid import UUID
+
 from fastapi import HTTPException
 from postgrest import APIResponse
 from postgrest.exceptions import APIError
@@ -17,6 +18,8 @@ if __name__ == "__main__":
 
     load_dotenv()
 
+
+#TODO: Replace the HTTPExceptions with custom ones
 logger = logging.getLogger(__name__)
 class MessagesRepository:
     def __init__(self, *, client: Client):
