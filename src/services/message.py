@@ -1,3 +1,4 @@
+import logging
 from uuid import UUID, uuid4
 
 from fastapi import UploadFile
@@ -7,8 +8,10 @@ from src.models.message import Message
 from src.repository.messages import MessagesRepository
 from src.storage.supabase_storage import SupabaseFilesStorage
 
+logger = logging.getLogger(__name__)
 
-def get_content_type(mime_type: str) -> str:
+
+def get_content_type(mime_type: str ) -> str:
     if mime_type == "application/pdf":
         return "pdf"
     category = mime_type.split("/")[0]
@@ -29,8 +32,8 @@ class MessageService:
             try:
                 message.file_url = self.file_storage.get_url(message.file_path)
             except FileNotFoundException:
-                # logger.warning("Missing file: %s", message.file_path)
-                None
+                logger.warning("Missing file: %s", message.file_path)
+
         return message
 
     def get_all(self, chat_id: UUID) -> list[Message]:
@@ -61,7 +64,8 @@ class MessageService:
 
         try:
             saved = self.messages.insert(message)
-        except Exception:
+        except Exception as error:
+            logger.error(error)
             if message.file_path:
                 self.file_storage.delete(message.file_path)
             raise

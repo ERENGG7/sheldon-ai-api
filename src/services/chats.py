@@ -1,9 +1,12 @@
+import logging
 from uuid import UUID
 
 from src.exceptions.storage import DeleteFileException
 from src.models.chat import Chat
 from src.repository.chats import ChatRepository
 from src.storage.supabase_storage import SupabaseFilesStorage
+
+logger = logging.getLogger(__name__)
 
 
 class ChatService:
@@ -26,6 +29,7 @@ class ChatService:
         try:
             self.file_storage.delete_chat_files(str(uid))
         except DeleteFileException:
-            # logger
-            None
+            logger.warning(
+                "Error happened. Maybe there are no files in this chat %s", str(uid)
+            )
         return deleted_chat

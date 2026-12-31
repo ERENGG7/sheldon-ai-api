@@ -1,3 +1,4 @@
+import logging
 import os
 from functools import lru_cache
 from typing import Annotated
@@ -19,6 +20,7 @@ from src.repository.repository import Repository
 from src.services.chats import ChatService
 from src.storage.supabase_storage import SupabaseFilesStorage
 
+logger = logging.getLogger(__name__)
 bearer = HTTPBearer()
 
 
@@ -28,6 +30,7 @@ def get_supabase_key_url() -> Config:
     supabase_url: str | None = os.getenv("SUPABASE_URL")
 
     if not supabase_url:
+        
         raise MissingSupabaseUrlException("Missing SUPABASE_URL in env")
     if not supabase_key:
         raise MissingSupabaseKeyException("Missing SUPABASE_KEY in env. Secret key")

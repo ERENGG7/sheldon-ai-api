@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 from uuid import UUID
 
@@ -10,6 +11,8 @@ from src.exceptions.storage import (
     StorageException,
     UnsupportedFileException,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class SupabaseFilesStorage:
@@ -33,10 +36,12 @@ class SupabaseFilesStorage:
                 file_options={"content-type": mime_type},
             )
         except StorageApiError as error:
+            logger.error("status: %s detail: %s", error.status, error.message)
             if str(error.status) == "415":
                 raise UnsupportedFileException(
                     "Unsupported file type: {mime_type}"
                 ) from error
+
             raise StorageException("Could not upload file") from error
         return path
 
