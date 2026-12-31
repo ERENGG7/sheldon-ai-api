@@ -89,17 +89,6 @@ def get_current_user(
 
     return response.user
 
-
-def get_user_client(
-    token: Annotated[str, Depends(get_access_token)],
-    user: Annotated[User, Depends(get_current_user)],  # verifies the token first
-) -> Client:
-    config = get_supabase_key_url()
-    client = get_supabase_client(config.supabase_url, config.supabase_key)
-    client.postgrest.auth(token)  # table queries now run as this user
-    return client
-
-
 @lru_cache
 def get_supabase_storage(
     client: Annotated[Client, Depends(get_supabase_client)],
