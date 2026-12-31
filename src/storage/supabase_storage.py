@@ -45,14 +45,14 @@ class SupabaseFilesStorage:
             raise StorageException("Could not upload file") from error
         return path
 
-    def get_url(self, path: str, expires_in: int = 3600) -> str:
+    def get_url(self, path: str, expires_in: int = 3600) -> str | None:
         try:
             response = self.client.storage.from_("files").create_signed_url(
                 path, expires_in
             )
         except StorageApiError as error:
             raise FileNotFoundException("File not found") from error
-        return response["signedURL"]
+        return response["signedURL"] 
 
     def delete(self, path: str) -> str:
         try:
