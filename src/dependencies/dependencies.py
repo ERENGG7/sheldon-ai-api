@@ -1,3 +1,4 @@
+import logging
 import os
 from functools import lru_cache
 from typing import Annotated
@@ -13,9 +14,14 @@ from src.exceptions.supabase_exceptions import (
     MissingSupabaseUrlException,
 )
 from src.models.supabase_config import Config
-from src.repository.chats import Chats
+from src.repository.chats import ChatRepository
+from src.repository.messages import MessagesRepository
 from src.repository.repository import Repository
+from src.services.chats import ChatService
+from src.services.message import MessageService
+from src.storage.supabase_storage import SupabaseFilesStorage
 
+logger = logging.getLogger(__name__)
 bearer = HTTPBearer()
 
 
@@ -51,7 +57,7 @@ def get_auth(client: Annotated[Client, Depends(get_supabase_client)]) -> Supabas
 def get_chats_repo(
     client: Annotated[Client, Depends(get_supabase_client)],
 ) -> Repository:
-    return Chats(client=client)
+    return ChatRepository(client=client)
 
 
 def get_access_token(
@@ -63,7 +69,7 @@ def get_access_token(
 def get_current_user(
     token: Annotated[str, Depends(get_access_token)],
     client: Annotated[Client, Depends(get_supabase_client)],
-) -> User:  
+) -> User:
     try:
         response = client.auth.get_user(token)
     except AuthError as error:
@@ -82,3 +88,33 @@ def get_current_user(
         )
 
     return response.user
+
+
+@lru_cache
+def get_supabase_storage(
+    client: Annotated[Client, Depends(get_supabase_client)],
+) -> SupabaseFilesStorage:
+    return SupabaseFilesStorage(client)
+
+
+@lru_cache
+def get_messages_repo(
+    client: Annotated[Client, Depends(get_supabase_client)],
+) -> MessagesRepository:
+    return MessagesRepository(client=client)
+
+
+@lru_cache
+def get_chat_service(
+    storage: Annotated[SupabaseFilesStorage, Depends(get_supabase_storage)],
+    chats: Annotated[ChatRepository, Depends(get_chats_repo)],
+) -> ChatService:
+    return ChatService(chats=chats, file_storage=storage)
+
+
+@lru_cache
+def get_message_service(
+    storage: Annotated[SupabaseFilesStorage, Depends(get_supabase_storage)],
+    messages: Annotated[ChatRepository, Depends(get_messages_repo)],
+) -> MessageService:
+    return MessageService(messages=messages, file_storage=storage)

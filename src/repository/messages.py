@@ -1,3 +1,4 @@
+import logging
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -18,6 +19,8 @@ if __name__ == "__main__":
     load_dotenv()
 
 
+#TODO: Replace the HTTPExceptions with custom ones
+logger = logging.getLogger(__name__)
 class MessagesRepository:
     def __init__(self, *, client: Client):
         self.client = client
@@ -28,12 +31,13 @@ class MessagesRepository:
                 self.client.table("messages")
                 .select("*")
                 .eq("chat_id", uid)
-                .order(desc=True)
+                .order("created_at", desc=True)
                 .execute()
             )
             rows: list[JSON] = response.data or []
             return [Message.model_validate(row) for row in rows]
         except APIError as error:
+            logger.error(error) 
             raise HTTPException(status_code=400, detail="fail") from error
 
     def get_by_id(self, uid: UUID) -> Message:
@@ -45,15 +49,21 @@ class MessagesRepository:
                 .execute()
             )
             rows: list[JSON] = response.data or []
+            if not rows:
+                raise HTTPException(status_code=404, detail="Message not found")
             return Message.model_validate(rows[0])
         except APIError as error:
+            logger.error(error) 
             raise HTTPException(status_code=400, detail="fail") from error
 
     def delete(self, uid: UUID) -> Message:
         try:
             try:
                 response: APIResponse = (
-                    self.client.table("chats").delete().eq("messages", uid).execute()
+                    self.client.table("messages")
+                    .delete()
+                    .eq("message_id", uid)
+                    .execute()
                 )
 
                 rows: list[JSON] = response.data
@@ -64,13 +74,16 @@ class MessagesRepository:
                     )
                 return Message.model_validate(rows[0])
             except APIError as error:
+                logger.error(error) 
                 raise HTTPException(status_code=400, detail="fail") from error
         except APIError as error:
             raise HTTPException(status_code=400, detail="fail") from error
 
     def insert(self, item: Message) -> Message:
         try:
-            payload = item.model_dump(mode="json", exclude_none=True)
+            payload = item.model_dump(
+                mode="json", exclude_none=True, exclude={"file_url"}
+            )
             response: APIResponse = (
                 self.client.table("messages").insert(payload).execute()
             )
@@ -83,7 +96,7 @@ class MessagesRepository:
                 )
             return Message.model_validate(rows[0])
         except APIError as error:
-            print(error)  # TODO: Change to logger
+            logger.error(error) 
             raise HTTPException(status_code=400, detail="fail") from error
 
     def get_last_messages(self, uid: UUID) -> list[Message]:
@@ -113,4 +126,4 @@ if __name__ == "__main__":
             supabase_url=config.supabase_url,
         )
     )
-    print(isinstance(repo, Repository))
+    logger.debug(isinstance(repo, Repository))

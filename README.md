@@ -1,8 +1,8 @@
-# 🤖Sheldon AI API
+# Truvera AI API
 
 ## Description
 
-**Sheldon AI API** is the backend of Sheldon AI, an assistant that helps clients to communicate with the ai models.
+**Truvera AI API** is the backend of Truvera AI, an assistant that helps clients to communicate with the ai models.
 
 It is written in **Python 3** and uses FastAPI routers to organize its endpoints.
 It supports local **LLMs** through **Ollama** and **Google's Gemini** models through the **google-genai** SDK.
@@ -16,7 +16,7 @@ It supports local **LLMs** through **Ollama** and **Google's Gemini** models thr
 ## Project structure
 
 ```
-  src
+src
 ├── __init__.py
 ├── auth
 │   ├── __init__.py
@@ -27,11 +27,11 @@ It supports local **LLMs** through **Ollama** and **Google's Gemini** models thr
 │   └── dependencies.py
 ├── exceptions
 │   ├── __init__.py
+│   ├── storage.py
 │   └── supabase_exceptions.py
 ├── main.py
 ├── models
 │   ├── __init__.py
-
 │   ├── authenticate.py
 │   ├── chat.py
 │   ├── message.py
@@ -43,10 +43,19 @@ It supports local **LLMs** through **Ollama** and **Google's Gemini** models thr
 │   ├── chats.py
 │   ├── messages.py
 │   └── repository.py
-└── routers
+├── routers
+│   ├── __init__.py
+│   ├── auth.py
+│   └── chat.py
+├── services
+│   ├── __init__.py
+│   ├── chats.py
+│   └── message.py
+└── storage
     ├── __init__.py
-    ├── auth.py
-    └── chat.py
+    ├── storage.py
+    └── supabase_storage.py
+
 
 test
 └── test_auth_dependencies.py
@@ -57,18 +66,25 @@ test
 
 1. Generate venv virtual environment then run it
 
-- for MacOS
+- for MacOS or Linux (bash/zsh)
 
 ```
-    python3 -m venv venv
-    source venv/bin/activate
+    python3 -m venv .venv
+    source .venv/bin/activate
 ```
 
-- for Windows
+- for Windows (PowerShell)
 
 ```
-    python3 -m venv venv
+    python3 -m venv .venv
     .\venv\Scripts\Activate.ps1
+```
+
+- for Windows (Command Prompt)
+
+```
+    python3 -m venv .venv
+    .\.venv\Scripts\activate.bat
 ```
 
 If PowerShell says running scripts is disabled, run this first. It allows scripts in that window only:
@@ -76,6 +92,7 @@ If PowerShell says running scripts is disabled, run this first. It allows script
 ```
     Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 ```
+
 Source: [mimo](https://mimo.org/tutorials/python/how-to-activate-a-virtual-environment-in-python)
 
 2. Install dependencies from **requirements.txt**

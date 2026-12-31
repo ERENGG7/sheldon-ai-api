@@ -1,0 +1,61 @@
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
+from pydantic import Json
+from supabase_auth.types import User
+
+from src.dependencies.dependencies import get_current_user, get_message_service
+from src.exceptions.storage import MissingMimeType
+from src.models.message import Message
+from src.services.message import MessageService
+
+router = APIRouter(prefix="/messages", tags=["Messages"])
+
+
+@router.get("/all/{chat_id}")
+def get_all_messages(
+    chat_id: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    messages: Annotated[MessageService, Depends(get_message_service)],
+) -> list[Message]:
+    messages = messages.get_all(chat_id=chat_id)
+    return {"data": messages}
+
+
+@router.get("/{message_id}")
+def get_by_id(
+    message_id: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    messages: Annotated[MessageService, Depends(get_message_service)],
+) -> Message:
+    message = messages.get_by_id(uid=message_id)
+    return {"data": message}
+
+
+@router.post("/add")
+def add_message(
+    message: Annotated[Json[Message], Form()],
+    file: Annotated[UploadFile | None, Form()],
+    user: Annotated[User, Depends(get_current_user)],
+    messages: Annotated[MessageService, Depends(get_message_service)],
+) -> Message:
+    try:
+        message = messages.insert(message=message, file=file)
+        return {"data": message}
+    except MissingMimeType as error:
+        raise HTTPException(status_code=415, detail="Missing file type") from error
+    except Exception as error:
+        raise HTTPException(
+            status_code=500, detail="Internal Server Error"
+        ) from error  # TODO: Replace status code and messages anfter creating custom exceptions for message_repository
+
+
+@router.get("/last/{chat_id}")
+def get_lest_messages(
+    chat_id: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    messages: Annotated[MessageService, Depends(get_message_service)],
+) -> list[Message]:
+    messages = messages.get_all(chat_id=chat_id)
+    return {"data": messages}
