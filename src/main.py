@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from src.dependencies.dependencies import get_supabase_key_url
-from src.routers import auth, chat
+from src.routers import auth, chat, messages
 
 load_dotenv()
 
@@ -50,3 +50,4 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(chat.router)
+app.include_router(messages.router)
