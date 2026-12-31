@@ -14,6 +14,9 @@ class StorageException(Exception):
     """Raied then the supabase bucket returns errr such as file upload fail"""
 
 
-
 class MissingMimeType(Exception):
     """Raised when the file's mime type is missing"""
+
+
+class InvalidUrlException(Exception):
+    """Raised when storage function for signed url returns invalid url type None"""
