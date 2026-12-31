@@ -1,3 +1,4 @@
+import logging
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -16,6 +17,8 @@ if __name__ == "__main__":
     from src.models.supabase_config import Config
 
     load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 
 class ChatRepository:
@@ -36,6 +39,7 @@ class ChatRepository:
             rows: list[JSON] = response.data or []
             return [Chat.model_validate(row) for row in rows]
         except APIError as error:
+            logger.error(error)
             raise HTTPException(status_code=400, detail="fail") from error
 
     def get_by_id(self, uid: UUID) -> Chat:
@@ -47,6 +51,7 @@ class ChatRepository:
             rows: list[JSON] = response.data or []
             return Chat.model_validate(rows[0])
         except APIError as error:
+            logger.error(error)
             raise HTTPException(status_code=400, detail="fail") from error
 
     def delete(self, uid: UUID, user_uid: UUID) -> Chat:
@@ -68,6 +73,7 @@ class ChatRepository:
                 )
             return Chat.model_validate(rows[0])
         except APIError as error:
+            logger.error(error)
             raise HTTPException(status_code=400, detail="fail") from error
 
     def insert(self, item: Chat) -> Chat:
@@ -83,7 +89,7 @@ class ChatRepository:
                 )
             return Chat.model_validate(rows[0])
         except APIError as error:
-            print(error)  # TODO: Change to logger
+            logger.error(error)
             raise HTTPException(status_code=400, detail="fail") from error
 
 
@@ -96,4 +102,4 @@ if __name__ == "__main__":
             supabase_url=config.supabase_url,
         )
     )
-    print(isinstance(repo, Repository))
+    logger.debug(isinstance(repo, Repository))
