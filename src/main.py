@@ -1,4 +1,7 @@
+import logging
 from contextlib import asynccontextmanager
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI
@@ -9,13 +12,27 @@ from src.routers import auth, chat
 
 load_dotenv()
 
-# TODO: Add livespan
-# TODO: Remove if the api and website are on the same origin.
+log_dir = Path(__file__).resolve().parent.parent / "logs"
+log_dir.mkdir(exist_ok=True)
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    handlers=[
+        logging.StreamHandler(),
+        RotatingFileHandler(
+            log_dir / "app.log",
+            maxBytes=5 * 1024 * 1024,
+            backupCount=3,
+            encoding="utf-8",
+        ),
+    ],
+)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    #TODO: Add for GEMINI_API_KEY
+    # TODO: Add for GEMINI_API_KEY
     _ = get_supabase_key_url()
     yield
 
