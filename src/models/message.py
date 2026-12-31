@@ -9,12 +9,12 @@ class Message(BaseModel):
     message_id: UUID | None = None
     chat_id: UUID
     content: str | None
-    file_path: str | None = None  #only for insert
-    file_url: str | None = None # response only
+    file_path: str | None = None  # only for insert
+    file_url: str | None = None  # response only
     content_type: Literal["text", "image", "audio", "video", "pdf"] = Field(
         default="text"
     )
-    message_type: Literal["request", "response"] = "response"
+    message_type: Literal["request", "response"] = "request"
     input_tokens: int | None = None
     output_tokens: int | None = None
     total_tokens: int | None = None
