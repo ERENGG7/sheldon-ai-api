@@ -1,3 +1,4 @@
+import logging
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -13,6 +14,7 @@ from src.exceptions.storage import (
 from src.models.message import Message
 from src.services.message import MessageService
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/messages", tags=["Messages"])
 
 
@@ -23,7 +25,7 @@ def add_message(
     messages: Annotated[MessageService, Depends(get_message_service)],
     content: Annotated[str | None, Form()] = None,
     file: Annotated[UploadFile | None, Form()] = None,
-) -> Message:
+) -> dict[str,Any]:
     try:
         message = Message(chat_id=chat_id, content=content)
         message = messages.insert(message=message, file=file)
@@ -31,6 +33,7 @@ def add_message(
     except MissingMimeType as error:
         raise HTTPException(status_code=415, detail="Missing file type") from error
     except Exception as error:
+        logger.error("description: %s", error)
         raise HTTPException(
             status_code=500, detail="Internal Server Error"
         ) from error  # TODO: Replace status code and messages anfter creating custom exceptions for message_repository
@@ -42,6 +45,7 @@ def get_all_messages(
     user: Annotated[User, Depends(get_current_user)],
     messages: Annotated[MessageService, Depends(get_message_service)],
 ) -> dict[str, Any]:
+
     messages = messages.get_all(chat_id=chat_id)
     return {"data": messages}
 
