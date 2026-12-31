@@ -6,6 +6,7 @@ from fastapi import UploadFile
 
 from src.exceptions.storage import (
     FileNotFoundException,
+    InvalidUrlException,
     MissingMimeType,
     UnsupportedFileException,
 )
@@ -104,8 +105,10 @@ class MessageService:
 
     def get_file_url(self, path: str) -> str:
         try:
-            url: str = self.file_storage.get_url(path)
+            url: str | None = self.file_storage.get_url(path)
+            if not url:
+                raise InvalidUrlException("Invalid url from url_storage")
             return url
-        except FileNotFoundError as error:
+        except FileNotFoundException as error:
             logger.error("Missing file: %s detain: %s", path, error)
             raise
