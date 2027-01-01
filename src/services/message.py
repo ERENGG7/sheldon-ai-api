@@ -44,6 +44,16 @@ class MessageService:
         self.file_storage = file_storage
 
     def _add_url(self, message: Message) -> Message:
+        """
+            message
+                the message which file_path we extract and give to storage.get_url. If the message's
+                content type is not any file type, The message is skipped.
+        Parameters for storage.get_url
+            path
+                file path to be downloaded, including the current file name.
+            expires_in
+                number of seconds until the signed URL expires.
+        """
         if message.file_path:  # only messages with a file
             try:
                 message.file_url = self.file_storage.get_url(message.file_path)
@@ -104,6 +114,12 @@ class MessageService:
         return messages
 
     def get_file_url(self, path: str) -> str:
+        """
+        Parameters
+            path
+                file path to be downloaded, including the current file name.
+            By default the url expires in 3600 seconds
+        """
         try:
             url: str | None = self.file_storage.get_url(path)
             if not url:
