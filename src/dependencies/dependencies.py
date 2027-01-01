@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from supabase import AuthError, Client
+from supabase import AuthError, Client, ClientOptions, create_client
 from supabase_auth.types import User
 
 from src.auth.supabase import SupabaseAuth
@@ -25,7 +25,6 @@ logger = logging.getLogger(__name__)
 bearer = HTTPBearer()
 
 
-@lru_cache
 def get_supabase_key_url() -> Config:
     supabase_key: str | None = os.getenv("SUPABASE_KEY")
     supabase_url: str | None = os.getenv("SUPABASE_URL")
@@ -38,14 +37,22 @@ def get_supabase_key_url() -> Config:
     return Config(supabase_key=supabase_key, supabase_url=supabase_url)
 
 
-@lru_cache
 def get_supabase_client(
     config: Annotated[Config, Depends(get_supabase_key_url)],
 ) -> Client:
+    """Created new cient per request for both database operations and auth.
+    Auth calls can change a client's header and session, so give each one a fresh client.
+    Also can replace the secret key with the user's token if we use shared client for every auth operation.
+
+    """
     supabase_key: str = config.supabase_key
     supabase_url: str = config.supabase_url
 
-    return Client(supabase_url=supabase_url, supabase_key=supabase_key)
+    return create_client(
+        supabase_url=supabase_url,
+        supabase_key=supabase_key,
+        options=ClientOptions(auto_refresh_token=False, persist_session=False),
+    )
 
 
 @lru_cache
@@ -88,6 +95,7 @@ def get_current_user(
         )
 
     return response.user
+
 
 @lru_cache
 def get_supabase_storage(
