@@ -46,15 +46,29 @@ class SupabaseFilesStorage:
         return path
 
     def get_url(self, path: str, expires_in: int = 3600) -> str | None:
+        """
+        Parameters
+               path
+                   file path to be downloaded, including the current file name.
+               expires_in
+                   number of seconds until the signed URL expires.
+        """
         try:
             response = self.client.storage.from_("files").create_signed_url(
                 path, expires_in
             )
         except StorageApiError as error:
             raise FileNotFoundException("File not found") from error
-        return response["signedURL"] 
+        return response["signedURL"]
 
     def delete(self, path: str) -> str:
+        """
+        Deletes files within the same bucket
+
+               Parameters for client.storage.remove
+               paths
+                   An array or list of files to be deletes, including the path and file name. For example [`folder/image.png`].
+        """
         try:
             removed = self.client.storage.from_("files").remove([path])
         except StorageApiError as error:
