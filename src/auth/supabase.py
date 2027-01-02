@@ -21,10 +21,15 @@ class SupabaseAuth:
                 {
                     "email": authenticate.email,
                     "password": authenticate.password,
+                    "options": {"captcha_token": authenticate.captcha_token},
                 }
             )
         except AuthApiError as error:
             logger.error("Auth: %s", error)
+            if error.code == "captcha_failed":
+                raise HTTPException(
+                    status_code=400, detail="CAPTCHA failed, please try again"
+                ) from error
             raise HTTPException(status_code=401, detail="Login failed") from error
 
         session = response.session
@@ -43,13 +48,20 @@ class SupabaseAuth:
                 {
                     "email": authenticate.email,
                     "password": authenticate.password,
-                    "options": {"email_redirect_to": "https://sheldonai.netlify.app/"},
+                    "options": {
+                        "email_redirect_to": "https://sheldonai.netlify.app/",
+                        "captcha_token": authenticate.captcha_token,
+                    },
                 }
             )
             if response.user and not response.user.identities:
                 logger.error("User with email %s already exists", authenticate.email)
                 raise HTTPException(status_code=409, detail="Email already registered")
         except AuthError as error:
+            if error.code == "captcha_failed":
+                raise HTTPException(
+                    status_code=400, detail="CAPTCHA failed, please try again"
+                ) from error
             raise HTTPException(
                 status_code=400, detail="Registration failed"
             ) from error
