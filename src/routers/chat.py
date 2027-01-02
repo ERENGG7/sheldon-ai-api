@@ -51,3 +51,13 @@ def get_by_id(
 ) -> dict[str, Any]:
     response = chat_service.get_by_id(chat_id)
     return {"data": response}
+
+
+@router.patch("/{chat_id}")
+def pin_chat(
+    chat_id: UUID,
+    chat_service: Annotated[ChatRepository, Depends(get_chat_service)],
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict[str, Any]:
+    response = chat_service.pin(chat_id)
+    return {"data": response}
