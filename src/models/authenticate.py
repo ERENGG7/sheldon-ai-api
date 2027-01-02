@@ -1,6 +1,8 @@
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 PASSWORD_REGEX = r"(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[^A-Za-z0-9 ]).{8,72}"
+
+
 class Authenticate(BaseModel):
     model_config = ConfigDict(regex_engine="python-re")
     email: EmailStr
@@ -9,3 +11,4 @@ class Authenticate(BaseModel):
         max_length=40,
         pattern=PASSWORD_REGEX,
     )
+    captcha_token: str
