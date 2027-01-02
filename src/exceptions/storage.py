@@ -20,3 +20,7 @@ class MissingMimeType(Exception):
 
 class InvalidUrlException(Exception):
     """Raised when storage function for signed url returns invalid url type None"""
+
+
+class FileSizeLimitException(Exception):
+    """Raised when the given file's size exceeds the limit"""
