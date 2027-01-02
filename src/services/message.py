@@ -6,6 +6,7 @@ from fastapi import UploadFile
 
 from src.exceptions.storage import (
     FileNotFoundException,
+    FileSizeLimitException,
     InvalidUrlException,
     MissingMimeType,
     UnsupportedFileException,
@@ -17,6 +18,8 @@ from src.storage.supabase_storage import SupabaseFilesStorage
 logger = logging.getLogger(__name__)
 
 ContentType = Literal["text", "image", "audio", "video", "pdf"]
+
+MAX_FILE_SIZE = 50 * 1024 * 1024
 
 
 def get_content_type(mime_type: str | None) -> ContentType:
@@ -75,9 +78,15 @@ class MessageService:
         return message
 
     def insert(self, message: Message, file: UploadFile | None = None) -> Message:
+        """Message file limit: 50MB"""
         message.message_id = uuid4()
 
         if file:
+            file_bytes = file.file.read(MAX_FILE_SIZE + 1)
+            if len(file_bytes) > MAX_FILE_SIZE:
+                raise FileSizeLimitException(
+                    f"The file exceeds the limit of {MAX_FILE_SIZE}"
+                )
             filename = file.filename or "untitled"
             mime_type = file.content_type
             if not mime_type:
