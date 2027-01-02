@@ -53,7 +53,7 @@ def get_by_id(
     return {"data": response}
 
 
-@router.patch("/{chat_id}")
+@router.patch("/pin/{chat_id}")
 def pin_chat(
     chat_id: UUID,
     chat_service: Annotated[ChatRepository, Depends(get_chat_service)],
