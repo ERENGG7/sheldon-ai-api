@@ -130,7 +130,6 @@ class ChatRepository:
                 self.client.table("chats")
                 .update(payload)
                 .eq("chat_id", chat_id)
-                .single()
                 .execute()
             )
 
