@@ -33,3 +33,9 @@ class ChatService:
                 "Error happened. Maybe there are no files in this chat %s", str(uid)
             )
         return deleted_chat
+
+    def update_tokens(self, uid: UUID, token_count: int) -> Chat:
+        return self.chats.update_tokens(uid, token_count)
+
+    def pin_chat(self, uid: UUID) -> Chat:
+        return self.chats.pin(uid)

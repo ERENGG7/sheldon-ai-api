@@ -93,6 +93,58 @@ class ChatRepository:
             logger.error(error)
             raise HTTPException(status_code=400, detail="fail") from error
 
+    def update_tokens(self, chat_id: UUID, token_count) -> Chat:
+        try:
+            current_token_count = APIResponse = (
+                self.client.table("chats")
+                .select("total_tokens")
+                .eq("chat_id", chat_id)
+                .single()
+                .execute()
+            )
+            new_token_count = (
+                current_token_count.data["total_tokens"] or 0
+            ) + token_count
+            response: APIResponse = (
+                self.client.table("chats")
+                .update({"total_tokens": new_token_count})
+                .eq("chat_id", chat_id)
+                .execute()
+            )
+
+            rows: list[JSON] = response.data or []
+            if not rows:
+                raise HTTPException(
+                    status_code=500,
+                    detail="Update succeeded but returned no row; check RLS SELECT policy or client key.",
+                )
+            return Chat.model_validate(rows[0])
+        except APIError as error:
+            logger.error(error)
+            raise HTTPException(status_code=400, detail="Update failed") from error
+
+    def pin(self, chat_id: UUID) -> Chat:
+        try:
+            payload = {"pinned": True}
+            response: APIResponse = (
+                self.client.table("chats")
+                .update(payload)
+                .eq("chat_id", chat_id)
+                .single()
+                .execute()
+            )
+
+            rows: list[JSON] = response.data or []
+            if not rows:
+                raise HTTPException(
+                    status_code=500,
+                    detail="Insert succeeded but returned no row; check RLS SELECT policy or client key.",
+                )
+            return Chat.model_validate(rows[0])
+        except APIError as error:
+            logger.error(error)
+            raise HTTPException(status_code=400, detail="fail") from error
+
 
 if __name__ == "__main__":
     config: Config = get_supabase_key_url()
