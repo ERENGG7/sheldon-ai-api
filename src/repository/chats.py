@@ -123,9 +123,9 @@ class ChatRepository:
             logger.error(error)
             raise HTTPException(status_code=400, detail="Update failed") from error
 
-    def pin(self, chat_id: UUID) -> Chat:
+    def set_pinned(self, chat_id: UUID, pinned: bool) -> Chat:
         try:
-            payload = {"pinned": True}
+            payload = {"pinned": pinned}
             response: APIResponse = (
                 self.client.table("chats")
                 .update(payload)

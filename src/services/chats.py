@@ -37,5 +37,5 @@ class ChatService:
     def update_tokens(self, uid: UUID, token_count: int) -> Chat:
         return self.chats.update_tokens(uid, token_count)
 
-    def pin_chat(self, uid: UUID) -> Chat:
-        return self.chats.pin(uid)
+    def set_pinned(self, uid: UUID, pinned: bool) -> Chat:
+        return self.chats.set_pinned(uid, pinned)
