@@ -10,3 +10,4 @@ class Chat(BaseModel):
     title: str = Field(min_length=3)
     created_at: datetime | None = None
     total_tokens: int = 0
+    pinned: bool = False
